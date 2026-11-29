@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TumbleWorks — Physics Sandbox</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #22303c; font-family: system-ui, -apple-system, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .panel { position: fixed; z-index: 5; background: rgba(18, 28, 38, 0.88); color: #f2f6f8; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); }
+  #topbar { top: 10px; left: 190px; right: 260px; height: 52px; display: flex; align-items: center; gap: 16px; padding: 0 16px; }
+  #topbar h1 { margin: 0; font-size: 21px; letter-spacing: 1px; color: #ffd94d; white-space: nowrap; }
+  #topbar h1 small { display: block; font-size: 10px; letter-spacing: 3px; color: #9fc3d8; font-weight: 600; }
+  #caption { flex: 1; font-size: 13px; font-weight: 600; color: #eaf4fa; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #stats { display: flex; gap: 12px; font-size: 12px; color: #c8dce8; white-space: nowrap; }
+  #toolbar { top: 10px; left: 10px; bottom: 52px; width: 168px; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  #toolbar h2 { margin: 2px 4px 6px; font-size: 11px; letter-spacing: 2px; color: #9fc3d8; }
+  #tools { display: flex; flex-direction: column; gap: 6px; }
+  .tool, .action { border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #f2f6f8; border-radius: 8px; padding: 6px 9px; font-size: 12.5px; cursor: pointer; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .tool:hover, .action:hover { background: rgba(255,255,255,0.16); }
+  .tool.active { background: #ffd94d; color: #22303c; border-color: #ffd94d; font-weight: 700; }
+  .tool span { font-size: 11px; color: #9fc3d8; }
+  .tool.active span { color: #5a4632; }
+  .action { justify-content: center; font-weight: 600; font-size: 11.5px; padding: 6px 4px; }
+  #actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #actions .action:first-child { grid-column: 1 / -1; }
+  .action.active { background: #58a83c; border-color: #58a83c; }
+  #toolbar .sep { height: 1px; background: rgba(255,255,255,0.14); margin: 4px 0; }
+  #challenges { top: 10px; right: 10px; width: 238px; padding: 12px; }
+  #challenges h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: #9fc3d8; }
+  .challenge { border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: rgba(255,255,255,0.04); }
+  .challenge.done { border-color: #7dff8a; background: rgba(125,255,138,0.12); }
+  .challenge b { display: block; font-size: 13px; }
+  .challenge span { display: block; font-size: 11px; color: #c8dce8; margin: 2px 0 6px; line-height: 1.35; }
+  .challenge .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.15); overflow: hidden; }
+  .challenge .bar i { display: block; height: 100%; width: 0%; background: #ffd94d; }
+  .challenge.done .bar i { background: #7dff8a; }
+  .challenge .mark { font-size: 11px; font-style: normal; color: #ffd94d; font-weight: 700; }
+  #hintbar { left: 190px; right: 260px; bottom: 10px; height: 32px; display: flex; align-items: center; padding: 0 14px; font-size: 12.5px; color: #d7e8f2; }
+  #hintbar b { color: #ffd94d; margin-right: 6px; }
+  #toast { position: fixed; z-index: 6; top: 76px; left: 50%; transform: translateX(-50%) translateY(-8px); background: #ffd94d; color: #22303c; font-weight: 700; font-size: 14px; padding: 10px 18px; border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.4); opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; max-width: 80%; text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="TumbleWorks physics sandbox: build structures from beams, crates and motor wheels, then play and watch them tumble"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="topbar" class="panel">
+  <h1>TUMBLEWORKS<small>PHYSICS SANDBOX</small></h1>
+  <div id="caption">FREE PLAY — build anything, then break it</div>
+  <div id="stats"><span id="statParts">Parts 0 · Broken 0</span><span id="statTime">Time 0s</span><span id="statGoals">Goals 0/3</span></div>
+</div>
+
+<div id="toolbar" class="panel">
+  <h2>BUILD</h2>
+  <div id="tools"></div>
+  <div class="sep"></div>
+  <h2>ACTIONS</h2>
+  <div id="actions">
+  <button type="button" class="action" id="playBtn">▶ Play (Space)</button>
+  <button type="button" class="action" id="motorBtn">Motors (M)</button>
+  <button type="button" class="action" id="windBtn">Wind (F)</button>
+  <button type="button" class="action" id="quakeBtn">Quake (E)</button>
+  <button type="button" class="action" id="gravityBtn">Gravity (G)</button>
+  <button type="button" class="action" id="resetBtn">Reset (R)</button>
+  <button type="button" class="action" id="clearBtn">Clear (C)</button>
+  </div>
+</div>
+
+<div id="challenges" class="panel">
+  <h2>GOALS — BUILD, THEN BREAK</h2>
+</div>
+
+<div id="hintbar" class="panel"><b>Hint:</b><span id="hint">Drag from a point to another point to snap a wooden beam between them.</span></div>
+<div id="toast" role="status"></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
